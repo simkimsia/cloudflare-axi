@@ -32,13 +32,29 @@ describe("toDeploymentRows", () => {
       author: "jane@example.com",
       source: "api",
       message: "initial deploy",
+      versions: "v1 (100%)",
     });
     expect(rows[1]).toEqual({
       created: "1m ago",
       author: "unknown",
       source: "unknown",
       message: "",
+      versions: "unknown",
     });
+  });
+
+  it("lists every version of a split deployment with its percentage", () => {
+    const [row] = toDeploymentRows([
+      {
+        id: "deploy-3",
+        created_on: new Date().toISOString(),
+        versions: [
+          { version_id: "a", percentage: 90 },
+          { version_id: "b", percentage: 10 },
+        ],
+      },
+    ]);
+    expect(row.versions).toBe("a (90%); b (10%)");
   });
 });
 

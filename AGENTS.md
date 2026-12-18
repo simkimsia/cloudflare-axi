@@ -91,7 +91,11 @@ the upstream `kunchenguid/axi` repo).
   alone it feeds the dashboard, otherwise it moves to the end of argv where
   the command parses or rejects it. Account-scoped commands reject it.
   `NOT_LINKED_SUGGESTIONS` in `src/errors.ts` makes every NOT_LINKED suggest
-  `--config <path>`.
+  `--config <path>`. `takeEnv` (only `deployments` so far, #73) validates
+  `--env <name>` against the `env.<name>` sections of the `--config` or
+  find-up config (unknown → `VALIDATION_ERROR` listing the defined ones; no
+  config found → forwarded so wrangler's NOT_LINKED stands); `envArgs` /
+  `envSuffix` forward it to wrangler and into hints.
 - `src/commands/workers.ts` — `workers deploy` (dry-run name check, then a
   real deploy that never forwards `--name`), `workers secret list|put`
   (value on stdin only; read-only `secret list` precheck before `put`;

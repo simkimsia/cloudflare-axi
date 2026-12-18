@@ -183,10 +183,62 @@ export function configAccountId(path: string): string | undefined {
 
 /**
  * Top-level `name` of a wrangler config: the Worker wrangler acts on when no
- * name is passed (top-level only; `--env` is not supported here).
+ * name is passed (top-level only; `--env` is not resolved here).
  */
 export function configWorkerName(path: string): string | undefined {
   return topLevelString(readConfigObject(path, "name"), "name");
+}
+
+/** Names of the `env.<name>` sections a wrangler config declares, in file order. */
+export function configEnvNames(path: string): string[] {
+  const env = (readConfigObject(path, "env") as Record<string, unknown> | null)
+    ?.env;
+  if (!env || typeof env !== "object" || Array.isArray(env)) return [];
+  return Object.entries(env)
+    .filter(([, v]) => v !== null && typeof v === "object" && !Array.isArray(v))
+    .map(([k]) => k);
+}
+
+/**
+ * Take and validate `--env <name>` (a named Wrangler environment) from args,
+ * mutating it. The name must be an `env.<name>` section of the config wrangler
+ * will read (`--config`, else the find-up config from cwd), so a typo never
+ * reaches wrangler as a Worker the caller did not mean; an unknown one is a
+ * VALIDATION_ERROR listing the environments the config declares. With no
+ * config found, the env is forwarded and wrangler's own NOT_LINKED stands.
+ */
+export function takeEnv(
+  args: string[],
+  config: string | undefined,
+  cwd: string = process.cwd(),
+): string | undefined {
+  const env = takeFlag(args, "--env");
+  if (env === undefined) return undefined;
+  const path = config ?? findWranglerConfig(cwd);
+  if (!path) return env;
+  const names = configEnvNames(path);
+  if (!names.includes(env)) {
+    throw new AxiError(
+      `--env ${env} is not defined in ${path}`,
+      "VALIDATION_ERROR",
+      [
+        names.length > 0
+          ? `Defined environments: ${names.join(", ")}`
+          : "That config declares no `env.<name>` sections; drop --env for its top-level Worker",
+      ],
+    );
+  }
+  return env;
+}
+
+/** wrangler argv for a validated `--env`. */
+export function envArgs(env: string | undefined): string[] {
+  return env ? ["--env", env] : [];
+}
+
+/** ` --env <name>` (shell-quoted) for next-step hints. */
+export function envSuffix(env: string | undefined): string {
+  return env ? ` --env ${shellQuote(env)}` : "";
 }
 
 function readConfigObject(path: string, field: string): unknown {
